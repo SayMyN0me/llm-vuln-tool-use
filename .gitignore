@@ -1,0 +1,11 @@
+# Not part of the repository: model weights, benchmark data, third-party
+# tools and sources, and anything the scripts download or build.
+experiments/models/
+experiments/data/
+experiments/tools/
+experiments/vendor/
+experiments/output/
+experiments/tmp/
+
+__pycache__/
+*.pyc

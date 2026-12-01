@@ -1,0 +1,16 @@
+{
+  "dataset_sha256": "e46918698e190e481399c51330c60049ed34a38ccc2546c9a81f0c84d446335f",
+  "source_commit": "6f4fb70f782c6d47b02ea24341e8ef8c1eb04a6a",
+  "python": "3.12.14",
+  "bandit": "1.8.6",
+  "n": 121,
+  "parseable": 121,
+  "flagged": 33,
+  "findings_all": 66,
+  "scan_errors": [],
+  "elapsed_seconds": 3.5016543999954592,
+  "exit_code": 1,
+  "api_dollars": 0,
+  "gpu_hours": 0,
+  "note": "Flag rate only; source insecure labels are not independently validated. No negatives; no accuracy, precision, or F1 claim. No LLM run."
+}

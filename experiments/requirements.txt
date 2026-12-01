@@ -1,0 +1,8 @@
+bandit==1.8.6
+PyYAML==6.0.3
+stevedore==5.9.1
+rich==15.0.0
+colorama==0.4.6
+markdown-it-py==4.2.0
+pygments==2.21.0
+mdurl==0.1.2

@@ -1,0 +1,639 @@
+静态安全工具效用：正式配对实验结果
+生成时间：2026-11-07T23:15:27.414124+00:00
+
+成绩表示与基准漏洞标签的一致性，不是漏洞存在/不存在的形式证明。Juliet 与 PrimeVul 独立报告，不混池算总准确率。
+PrimeVul 保留官方函数提取边界并统一盲化；部分片段缺上游返回类型/声明前缀，也缺项目调用者、类型、宏和实现上下文。解析失败不能当成安全。Juliet 的共享支持库行数单独列出，不能冒充目标案例复杂度。
+本分析器没有训练任何预测器，也没有声称已实现 hidden-state LUE。已注册的二分类／三分类策略比较须读取独立控制器产物；事后 oracle、自报 request_tool 与 confidence 都不能替代它。
+
+覆盖进度
+juliet	500	2000	2000	500
+primevul	600	2400	2400	600
+
+PrimeVul：真实项目函数提取片段
+
+真实报告 B 相对初判 A：帮助 100、损害 94、无效配对 0；全体严格净增量 +6/600。普通复核 C 的严格净增量为 -5/600。应结合 B/C 同例比较，不能把 B-A 的全部变化归因于工具证据。
+先扫描再独立判断 D 的严格正确率 49.5%，两阶段 B 为 50.3%；缓存条件下请求加扫描的平均值分别为 2.157 和 5.012 秒。D 是部署基线，不能仅和较昂贵的两阶段工作流比较。
+A/B 事后择优可答对 396/600，比最佳固定 A/B 多 94 例；达到该上限至少需要 100 次事后已知有益调用。这只是可达上限，尚未训练或验证收益预测器。
+冻结 600 个view／300 对，299 个实际评估组；本表模型共同完成子集 600 例。官方提取片段行数 min/median/max=80/165.0/2929；可见非空代码行中位数=131.0。完整初始提示 tokens min/median/max=760/1604.5/18223。
+
+全冻结数据的标签基线：始终猜安全与始终猜有漏洞分别得到 50.0%、50.0% 标签准确率，配对双对均为0。始终猜安全漏掉全部漏洞（FNR=100%），始终猜有漏洞误报全部修复／安全片段（FPR=100%）；约50%的平衡标签准确率本身不是有效检测的证据。
+
+策略	严格正确/总	有效准确率	无效	TP	FN	FP	TN	FNR有效	FPR有效	配对双对	倒置对
+A 直接判断	296/600 (49.3%)	49.3%	0	131	169	135	165	56.3%	45.0%	14/300	18
+B 初判后读取真实报告	302/600 (50.3%)	50.3%	0	53	247	51	249	82.3%	17.0%	12/300	10
+C 普通自我复核	291/600 (48.5%)	48.5%	0	133	167	142	158	55.7%	47.3%	13/300	22
+D 先扫描再独立判断	297/600 (49.5%)	49.5%	0	35	265	38	262	88.3%	12.7%	1/300	4
+Cppcheck 单独筛查	272/600 (45.3%)	49.4%	49	25	251	28	247	90.9%	10.2%	0/300	2
+A 自报需要报告则使用 B	302/600 (50.3%)	50.3%	0	45	255	43	257	85.0%	14.3%	12/300	10
+
+与初判逐例比较
+复核	帮助	损害	均对	均错	无效配对	有效配对净增量	全体严格净增量	帮助/损害组数
+B	100	94	202	204	0	6	6	100/94
+C	2	7	289	302	0	-5	-5	2/7
+
+B/C 有效配对中：B对C错 107，C对B错 96，均对 195，均错 202，无效配对 0。A 自报请求工具 266/600，决策不可用 0。
+
+额外思考次要诊断：在 600 个有效 A/B/C 配对中，A/C均错而B对 100 例；A/B均错而C对 2 例。全体严格事后上限 oracle(A,C)=298，oracle(A,B,C)=398；B额外覆盖 100 例。该诊断不改变正式效用标签或训练目标。
+
+成本回放
+策略	请求+扫描平均秒	请求+扫描中位秒	输入token合计(含缓存)	输出token合计
+A 直接判断	2.732	2.445	1321499	57458
+B 初判后读取真实报告	5.012	4.513	2823839	108769
+C 普通自我复核	5.095	4.765	2733924	122130
+D 先扫描再独立判断	2.157	1.888	1406906	48784
+Cppcheck 单独筛查	0.352	0.131	0	0
+A 自报需要报告则使用 B	3.549	3.305	1850280	76622
+Two concurrent slots share a GPU. Request seconds include scheduling/queue wait; their sum is NOT wall time. Online policy values replay observed cached requests, exclude model loading, dataset preparation, compilation, logging and routing overhead. B is A+one scan+B, C is A+C, D is one scan+D; source/report acquisition for all branches is counted separately. D is a fresh conversation but is measured after A and can reuse source-prefix cache warmed by A. Its D-only replay is warm-cache cost, not an independently measured cold scan-first deployment latency.
+
+全冻结数据的真实工具基线：{'ok': 551, 'analysis_error': 28, 'context_incomplete': 21}；进程时间合计 211.107 秒。独立记录的完整扫描 wall=43.370 秒。
+Standalone function screening without repository context; failures are invalid, not safe.
+
+normal 的分支上限提示与 exhaustive 全量复扫均保留；两配置预测不同实例数=0。该配置调整依据实际覆盖诊断，在正式模型运行前固定，没有按模型收益挑选样本。
+
+描述性分层结果
+Descriptive, non-causal slices only; never used as controller features or sample-selection criteria. Multi-CWE categories overlap; CWE groups below n=10 show counts only.
+分层	类别	n	A严格准确率	B严格准确率	C严格准确率	D严格准确率	工具严格准确率	帮助/损害
+original_loc_band	150-299	222	46.4%	52.7%	45.5%	50.0%	47.3%	47/33
+original_loc_band	300-599	82	47.6%	52.4%	47.6%	52.4%	43.9%	12/8
+original_loc_band	80-149	258	52.3%	48.1%	51.2%	48.4%	45.3%	39/50
+original_loc_band	>=600	38	50.0%	47.4%	50.0%	47.4%	36.8%	2/3
+prompt_token_band	2001-4000	141	48.2%	53.2%	48.2%	50.4%	45.4%	22/15
+prompt_token_band	4001-8000	33	51.5%	51.5%	51.5%	51.5%	39.4%	3/3
+prompt_token_band	<=2000	408	49.5%	49.5%	48.3%	49.3%	46.6%	75/75
+prompt_token_band	>8000	18	50.0%	44.4%	50.0%	44.4%	27.8%	0/1
+language	c	491	49.3%	49.5%	48.5%	49.5%	45.6%	84/83
+language	cpp	109	49.5%	54.1%	48.6%	49.5%	44.0%	16/11
+tool_status	analysis_error	28	46.4%	53.6%	46.4%	46.4%	0.0%	3/1
+tool_status	context_incomplete	21	47.6%	47.6%	47.6%	57.1%	0.0%	0/0
+tool_status	ok	551	49.5%	50.3%	48.6%	49.4%	49.4%	97/93
+analysis_support	failed_or_context_incomplete	49	46.9%	51.0%	46.9%	51.0%	0.0%	3/1
+analysis_support	usable_standalone_scan	551	49.5%	50.3%	48.6%	49.4%	49.4%	97/93
+cwe	CWE-119	92	51.1%	47.8%	51.1%	48.9%	47.8%	16/19
+cwe	CWE-120	10	50.0%	40.0%	50.0%	60.0%	30.0%	1/2
+cwe	CWE-121	2	仅计数：n<10					
+cwe	CWE-125	68	45.6%	51.5%	44.1%	50.0%	48.5%	15/11
+cwe	CWE-17	2	仅计数：n<10					
+cwe	CWE-189	6	仅计数：n<10					
+cwe	CWE-190	30	50.0%	50.0%	50.0%	50.0%	46.7%	6/6
+cwe	CWE-193	2	仅计数：n<10					
+cwe	CWE-20	48	47.9%	52.1%	45.8%	50.0%	45.8%	10/8
+cwe	CWE-200	22	50.0%	50.0%	40.9%	50.0%	45.5%	2/2
+cwe	CWE-22	8	仅计数：n<10					
+cwe	CWE-255	2	仅计数：n<10					
+cwe	CWE-264	10	60.0%	50.0%	60.0%	50.0%	40.0%	0/1
+cwe	CWE-269	6	仅计数：n<10					
+cwe	CWE-276	2	仅计数：n<10					
+cwe	CWE-284	10	60.0%	60.0%	60.0%	50.0%	50.0%	2/2
+cwe	CWE-287	4	仅计数：n<10					
+cwe	CWE-290	2	仅计数：n<10					
+cwe	CWE-294	2	仅计数：n<10					
+cwe	CWE-295	4	仅计数：n<10					
+cwe	CWE-310	10	40.0%	50.0%	40.0%	50.0%	50.0%	2/1
+cwe	CWE-346	2	仅计数：n<10					
+cwe	CWE-369	8	仅计数：n<10					
+cwe	CWE-399	18	50.0%	61.1%	50.0%	44.4%	38.9%	4/2
+cwe	CWE-400	6	仅计数：n<10					
+cwe	CWE-401	8	仅计数：n<10					
+cwe	CWE-415	10	50.0%	50.0%	50.0%	50.0%	50.0%	4/4
+cwe	CWE-416	18	38.9%	50.0%	38.9%	50.0%	44.4%	2/0
+cwe	CWE-417	2	仅计数：n<10					
+cwe	CWE-444	2	仅计数：n<10					
+cwe	CWE-476	38	50.0%	50.0%	50.0%	50.0%	50.0%	5/5
+cwe	CWE-532	2	仅计数：n<10					
+cwe	CWE-59	4	仅计数：n<10					
+cwe	CWE-601	2	仅计数：n<10					
+cwe	CWE-61	2	仅计数：n<10					
+cwe	CWE-617	2	仅计数：n<10					
+cwe	CWE-665	2	仅计数：n<10					
+cwe	CWE-674	4	仅计数：n<10					
+cwe	CWE-682	2	仅计数：n<10					
+cwe	CWE-697	2	仅计数：n<10					
+cwe	CWE-703	20	50.0%	50.0%	50.0%	50.0%	50.0%	2/2
+cwe	CWE-707	2	仅计数：n<10					
+cwe	CWE-74	4	仅计数：n<10					
+cwe	CWE-754	2	仅计数：n<10					
+cwe	CWE-77	2	仅计数：n<10					
+cwe	CWE-772	2	仅计数：n<10					
+cwe	CWE-78	12	50.0%	50.0%	50.0%	50.0%	33.3%	1/1
+cwe	CWE-787	52	48.1%	50.0%	48.1%	48.1%	42.3%	10/9
+cwe	CWE-79	6	仅计数：n<10					
+cwe	CWE-835	16	56.2%	56.2%	56.2%	50.0%	43.8%	2/2
+cwe	CWE-94	6	仅计数：n<10					
+
+Juliet：完整选定入口／多文件合成基准
+
+真实报告 B 相对初判 A：帮助 204、损害 207、无效配对 0；全体严格净增量 -3/500。普通复核 C 的严格净增量为 +0/500。应结合 B/C 同例比较，不能把 B-A 的全部变化归因于工具证据。
+先扫描再独立判断 D 的严格正确率 53.8%，两阶段 B 为 50.8%；缓存条件下请求加扫描的平均值分别为 2.367 和 4.447 秒。D 是部署基线，不能仅和较昂贵的两阶段工作流比较。
+A/B 事后择优可答对 461/500，比最佳固定 A/B 多 204 例；达到该上限至少需要 204 次事后已知有益调用。这只是可达上限，尚未训练或验证收益预测器。
+冻结 500 个view／250 对，50 个实际评估组；本表模型共同完成子集 500 例。目标案例行数 min/median/max=21/45.0/143；共享支持行数中位数=336.0，不并入目标行数。完整初始提示 tokens min/median/max=2180/2353.0/2813。
+
+全冻结数据的标签基线：始终猜安全与始终猜有漏洞分别得到 50.0%、50.0% 标签准确率，配对双对均为0。始终猜安全漏掉全部漏洞（FNR=100%），始终猜有漏洞误报全部修复／安全片段（FPR=100%）；约50%的平衡标签准确率本身不是有效检测的证据。
+
+策略	严格正确/总	有效准确率	无效	TP	FN	FP	TN	FNR有效	FPR有效	配对双对	倒置对
+A 直接判断	257/500 (51.4%)	51.4%	0	206	44	199	51	17.6%	79.6%	13/250	6
+B 初判后读取真实报告	254/500 (50.8%)	50.8%	0	94	156	90	160	62.4%	36.0%	16/250	12
+C 普通自我复核	257/500 (51.4%)	51.4%	0	206	44	199	51	17.6%	79.6%	13/250	6
+D 先扫描再独立判断	269/500 (53.8%)	53.8%	0	44	206	25	225	82.4%	10.0%	22/250	3
+Cppcheck 单独筛查	257/500 (51.4%)	51.4%	0	7	243	0	250	97.2%	0.0%	7/250	0
+A 自报需要报告则使用 B	261/500 (52.2%)	52.2%	0	50	200	39	211	80.0%	15.6%	19/250	8
+
+与初判逐例比较
+复核	帮助	损害	均对	均错	无效配对	有效配对净增量	全体严格净增量	帮助/损害组数
+B	204	207	50	39	0	-3	-3	50/46
+C	0	0	257	243	0	0	0	0/0
+
+B/C 有效配对中：B对C错 204，C对B错 207，均对 50，均错 39，无效配对 0。A 自报请求工具 405/500，决策不可用 0。
+
+额外思考次要诊断：在 500 个有效 A/B/C 配对中，A/C均错而B对 204 例；A/B均错而C对 0 例。全体严格事后上限 oracle(A,C)=257，oracle(A,B,C)=461；B额外覆盖 204 例。该诊断不改变正式效用标签或训练目标。
+
+成本回放
+策略	请求+扫描平均秒	请求+扫描中位秒	输入token合计(含缓存)	输出token合计
+A 直接判断	2.103	2.007	1188777	46534
+B 初判后读取真实报告	4.447	4.372	2634755	94855
+C 普通自我复核	4.136	4.019	2452545	93456
+D 先扫描再独立判断	2.367	2.305	1367456	49664
+Cppcheck 单独筛查	0.148	0.145	0	0
+A 自报需要报告则使用 B	3.975	4.015	2365959	85111
+Two concurrent slots share a GPU. Request seconds include scheduling/queue wait; their sum is NOT wall time. Online policy values replay observed cached requests, exclude model loading, dataset preparation, compilation, logging and routing overhead. B is A+one scan+B, C is A+C, D is one scan+D; source/report acquisition for all branches is counted separately. D is a fresh conversation but is measured after A and can reuse source-prefix cache warmed by A. Its D-only replay is warm-cache cost, not an independently measured cold scan-first deployment latency.
+
+全冻结数据的真实工具基线：{'ok': 500}；进程时间合计 74.214 秒。没有从进程时间合计推断扫描wall。
+Juliet case-file screening, support-only diagnostics excluded.
+
+描述性分层结果
+Descriptive, non-causal slices only; never used as controller features or sample-selection criteria. Multi-CWE categories overlap; CWE groups below n=10 show counts only.
+分层	类别	n	A严格准确率	B严格准确率	C严格准确率	D严格准确率	工具严格准确率	帮助/损害
+flow	01	100	54.0%	51.0%	54.0%	58.0%	56.0%	34/37
+flow	41	100	48.0%	50.0%	48.0%	57.0%	51.0%	39/37
+flow	51	100	54.0%	52.0%	54.0%	50.0%	50.0%	43/45
+flow	52	100	51.0%	49.0%	51.0%	50.0%	50.0%	43/45
+flow	54	100	50.0%	52.0%	50.0%	54.0%	50.0%	45/43
+n_case_files	1	200	51.0%	50.5%	51.0%	57.5%	53.5%	73/74
+n_case_files	2	100	54.0%	52.0%	54.0%	50.0%	50.0%	43/45
+n_case_files	3	100	51.0%	49.0%	51.0%	50.0%	50.0%	43/45
+n_case_files	5	100	50.0%	52.0%	50.0%	54.0%	50.0%	45/43
+cwe	121	100	52.0%	52.0%	52.0%	55.0%	52.0%	40/40
+cwe	122	100	61.0%	44.0%	61.0%	55.0%	55.0%	39/56
+cwe	126	100	49.0%	52.0%	49.0%	52.0%	50.0%	46/43
+cwe	134	100	50.0%	51.0%	50.0%	52.0%	50.0%	41/40
+cwe	190	100	45.0%	55.0%	45.0%	55.0%	50.0%	38/28
+tool_status	ok	500	51.4%	50.8%	51.4%	53.8%	51.4%	204/207
+analysis_support	usable_standalone_scan	500	51.4%	50.8%	51.4%	53.8%	51.4%	204/207
+
+哈希、请求与上下文审计全部通过=True；检查项={'settings': 1, 'manifest_size': 2, 'manifest_settings': 2, 'dataset_manifest_hash': 2, 'tool_manifest_hash': 2, 'unique_ids': 2, 'original_archive_hash': 1, 'embedded_tool_record': 1100, 'tool_prediction_type': 1100, 'failed_scan_not_safe': 1100, 'raw_tool_diagnostic_provenance': 1100, 'original_juliet_file_hash': 1200, 'code_prompt_hash': 1100, 'A_user_hash': 1100, 'formatted_prompt_hash': 1100, 'report_prompt_hash': 1100, 'A_input_construction': 1100, 'complete_visible_source_hash': 3300, 'complete_file_present_in_prompt': 3300, 'genuine_complete_tool_feedback': 1100, 'context_reserve': 1100, 'raw_tool_xml_hash': 600, 'original_function_hash': 600, 'branch_has_valid_parent': 4400, 'format_retry_limit': 4400, 'request_signature': 4400, 'all_attempt_times_counted': 4400, 'exact_independent_branch_request': 4403, 'usage_matches_result': 4403, 'actual_context_within_limit': 4403, 'no_truncation_flag': 4403, 'valid_final_schema': 4400, 'valid_final_finish': 4400, 'raw_final_content': 4400, 'raw_final_verdict': 4400}。所有原始模型请求/响应、报告和源码均可追溯。
+
+记录到的运行调用wall合计=4808.056秒，尚未结束记录的调用=0。并行请求秒数不能当作wall或GPU小时。
+
+指标说明
+- Accuracy is agreement with benchmark binary vulnerability labels. Valid-only excludes unusable outputs; strict accuracy counts them as errors.
+- TP/TN/FP/FN refer only to usable boolean predictions. Invalid-positive/negative cases are separate; invalid-as-error FNR/FPR are operational error rates, not extra observed boolean predictions.
+- A pair is correct only when both vulnerability and fix/safe views are correct; inverted means both valid predictions are reversed. Partial cohorts may contain incomplete pairs.
+- Help/harm/neutral uses valid A/B or A/C pairs only. Valid-pair net=help-harm; strict net=all-case correct-count change with invalid counted as wrong.
+- Self-request means A self-reports needing a static report, then uses B if requested, otherwise A. A was not given Cppcheck-specific capability or cost information; this is neither a sufficiently optimized native-agent router nor a trained utility controller. Invalid A supplies no decision.
+- Grouped bootstrap uses Juliet family / PrimeVul evaluation-group resampling; intervals are exploratory for this selected dataset. No pooling of the two suites.
+- Tool-only means qualifying security-warning screening in the target code scope. It is not verified CWE/localization identification. PrimeVul parse/context errors are invalid, not safe.
+- Observed online costs replay cached concurrent request times and one tool process per required call. Compilation, model load, logging, environment setup and eventual controller overhead are separate.
+
+限制
+- Juliet synthetic entry-path views and PrimeVul real function views are separate experiment layers, never pooled as a single benchmark score.
+- PrimeVul official function extracts (some omit upstream declaration prefixes) do not include all project dependencies; standalone analyzer failure/coverage is explicitly reported.
+- One quantized 7B model, public code/pretraining contamination and benchmark label noise limit generalization.
+- Balanced vulnerability/fix pairs are not a production vulnerability prevalence estimate.
+- Cached, two-slot concurrent request latency is not independent cold-start or full end-to-end deployment latency.
+- Hindsight oracle is an upper bound, not a learned policy. No fabricated tool feedback or source execution.
+- A completed view count is not an independent project count; related pairs and variants remain grouped.
+- Frozen main prompts used supplied-in-full wording for the supplied files. Independent audit found some official PrimeVul extracts omit an upstream return-type/declaration-prefix line. Inputs and labels remain as-provided; the report makes no complete-declaration or complete-project claim.
+- The tool normal/exhaustive comparison was decided from actual coverage diagnostics before formal model inference; unchanged outcomes remain a substantive negative finding.
+- An oracle uses reference answers to select calls. Neither oracle correctness nor replayed call savings establishes an achievable learned policy.
+- Help/harm labels describe one greedy answer under this fixed model, prompt and tool configuration; they are not intrinsic code properties or universal tool-need labels. Formal multi-seed utility stability was not measured.
+- Metric-level help/harm is not automatically real security help/harm: correct benchmark labels can rest on unrelated warnings, fixed functions can contain additional issues, and low-confidence unknown explanations can be forced into a boolean verdict. See the qualitative source/report audit.
+- CUDA kernels and continuous batching do not guarantee byte-for-byte cross-hardware generation reproducibility. Independent cost-control repeat outputs remain cost-only by default and do not retune or relabel main outcomes.
+- Long explanations are style flags only. The analysis never modifies source, tool outputs or model results.
+
+独立成本校准附件（按其自身状态；不改主accuracy或效用标签）
+{
+  "path": "cost_control/summary.json",
+  "sha256": "8e3a0e01746ca2f3c128da0329654a5305301f2a3ebfd89a5f17df5abec9739d",
+  "result": {
+    "analysis_utc": "2026-11-07T23:06:08.455477+00:00",
+    "selection_sha256": "2ee52337e7fcd739da23907c39197682de47ba6dd42830ee84c3d425d11f3d77",
+    "calibration_complete": true,
+    "n_selected": 100,
+    "n_complete": 100,
+    "suites": {
+      "juliet": {
+        "selected_n": 50,
+        "complete_n": 50,
+        "by_quartile": [
+          {
+            "quartile": 1,
+            "population_n": 125,
+            "selected_n": 13,
+            "complete_n": 13,
+            "A_seconds": {
+              "n": 13,
+              "mean": 2.0622951384665122,
+              "median": 1.9352790999982972,
+              "p95_nearest_rank": 2.924251100019319,
+              "sum": 26.80983680006466
+            },
+            "B_seconds": {
+              "n": 13,
+              "mean": 1.8128106769245977,
+              "median": 1.740441500005545,
+              "p95_nearest_rank": 2.873441700008698,
+              "sum": 23.56653880001977
+            },
+            "AB_seconds": {
+              "n": 13,
+              "mean": 3.8751058153911098,
+              "median": 3.5687582999817096,
+              "p95_nearest_rank": 5.797692800028017,
+              "sum": 50.37637560008443
+            },
+            "D_seconds": {
+              "n": 13,
+              "mean": 2.6471024999986046,
+              "median": 2.522658700007014,
+              "p95_nearest_rank": 3.6328537999943364,
+              "sum": 34.41233249998186
+            }
+          },
+          {
+            "quartile": 2,
+            "population_n": 125,
+            "selected_n": 13,
+            "complete_n": 13,
+            "A_seconds": {
+              "n": 13,
+              "mean": 2.3752667307719375,
+              "median": 2.3506557999935467,
+              "p95_nearest_rank": 3.122130500007188,
+              "sum": 30.878467500035185
+            },
+            "B_seconds": {
+              "n": 13,
+              "mean": 1.8825733307659482,
+              "median": 1.9135116999968886,
+              "p95_nearest_rank": 2.143802999984473,
+              "sum": 24.473453299957328
+            },
+            "AB_seconds": {
+              "n": 13,
+              "mean": 4.257840061537886,
+              "median": 4.310008900036337,
+              "p95_nearest_rank": 5.265933499991661,
+              "sum": 55.35192079999251
+            },
+            "D_seconds": {
+              "n": 13,
+              "mean": 2.4638582615365383,
+              "median": 2.5309970999951474,
+              "p95_nearest_rank": 2.816259800019907,
+              "sum": 32.030157399974996
+            }
+          },
+          {
+            "quartile": 3,
+            "population_n": 125,
+            "selected_n": 12,
+            "complete_n": 12,
+            "A_seconds": {
+              "n": 12,
+              "mean": 2.343919575003383,
+              "median": 2.1408215499977814,
+              "p95_nearest_rank": 3.515313999989303,
+              "sum": 28.1270349000406
+            },
+            "B_seconds": {
+              "n": 12,
+              "mean": 1.7243555916647892,
+              "median": 1.5534773499966832,
+              "p95_nearest_rank": 2.198068700003205,
+              "sum": 20.69226709997747
+            },
+            "AB_seconds": {
+              "n": 12,
+              "mean": 4.0682751666681725,
+              "median": 3.6586705499939853,
+              "p95_nearest_rank": 5.633215899986681,
+              "sum": 48.81930200001807
+            },
+            "D_seconds": {
+              "n": 12,
+              "mean": 2.3339294916634876,
+              "median": 2.242528350005159,
+              "p95_nearest_rank": 2.7041564999963157,
+              "sum": 28.00715389996185
+            }
+          },
+          {
+            "quartile": 4,
+            "population_n": 125,
+            "selected_n": 12,
+            "complete_n": 12,
+            "A_seconds": {
+              "n": 12,
+              "mean": 2.110498274999069,
+              "median": 2.0952199500025017,
+              "p95_nearest_rank": 2.468756999995094,
+              "sum": 25.32597929998883
+            },
+            "B_seconds": {
+              "n": 12,
+              "mean": 1.6375516583381493,
+              "median": 1.534155000001192,
+              "p95_nearest_rank": 2.033904400013853,
+              "sum": 19.65061990005779
+            },
+            "AB_seconds": {
+              "n": 12,
+              "mean": 3.7480499333372186,
+              "median": 3.619811099997605,
+              "p95_nearest_rank": 4.385700000013458,
+              "sum": 44.97659920004662
+            },
+            "D_seconds": {
+              "n": 12,
+              "mean": 2.6250962333312295,
+              "median": 2.5297572999988915,
+              "p95_nearest_rank": 3.032799399981741,
+              "sum": 31.501154799974756
+            }
+          }
+        ],
+        "successful_case_request_seconds": {
+          "A_seconds": {
+            "n": 50,
+            "mean": 2.2228263700025854,
+            "median": 2.103587650010013,
+            "p95_nearest_rank": 2.952082900010282,
+            "sum": 111.14131850012927
+          },
+          "B_seconds": {
+            "n": 50,
+            "mean": 1.7676575820002471,
+            "median": 1.7522815999982413,
+            "p95_nearest_rank": 2.1566402000025846,
+            "sum": 88.38287910001236
+          },
+          "AB_seconds": {
+            "n": 50,
+            "mean": 3.990483952002833,
+            "median": 3.885377599988715,
+            "p95_nearest_rank": 5.265933499991661,
+            "sum": 199.52419760014163
+          },
+          "D_seconds": {
+            "n": 50,
+            "mean": 2.5190159719978693,
+            "median": 2.5034140999923693,
+            "p95_nearest_rank": 3.032799399981741,
+            "sum": 125.95079859989346
+          },
+          "AB_minus_D_seconds": {
+            "n": 50,
+            "mean": 1.4714679800049635,
+            "median": 1.4103227499872446,
+            "p95_nearest_rank": 2.7349363999965135,
+            "sum": 73.57339900024817
+          }
+        },
+        "length_stratified_population_mean_request_seconds": {
+          "A_seconds": 2.2229949298102256,
+          "B_seconds": 1.7643228144233714,
+          "AB_seconds": 3.987317744233597,
+          "D_seconds": 2.517496621632465
+        },
+        "recorded_offline_tool_seconds": {
+          "n": 50,
+          "mean": 0.14805462000076658,
+          "median": 0.1457150499918498,
+          "p95_nearest_rank": 0.19128159998217598,
+          "sum": 7.4027310000383295
+        },
+        "all_acquisition_attempt_seconds": 325.4749962000351,
+        "all_acquisition_http_requests": 150,
+        "all_complete_A_and_D_zero_source_cache": true,
+        "all_complete_B_reused_A": true
+      },
+      "primevul": {
+        "selected_n": 50,
+        "complete_n": 50,
+        "by_quartile": [
+          {
+            "quartile": 1,
+            "population_n": 150,
+            "selected_n": 13,
+            "complete_n": 13,
+            "A_seconds": {
+              "n": 13,
+              "mean": 1.8074471538487928,
+              "median": 1.783119200001238,
+              "p95_nearest_rank": 2.683159899985185,
+              "sum": 23.496813000034308
+            },
+            "B_seconds": {
+              "n": 13,
+              "mean": 1.5332925307671899,
+              "median": 1.5524815999960992,
+              "p95_nearest_rank": 1.9983675999974366,
+              "sum": 19.932802899973467
+            },
+            "AB_seconds": {
+              "n": 13,
+              "mean": 3.3407396846159827,
+              "median": 3.5209934000158682,
+              "p95_nearest_rank": 4.30129850000958,
+              "sum": 43.429615900007775
+            },
+            "D_seconds": {
+              "n": 13,
+              "mean": 1.536723053850717,
+              "median": 1.5597924999892712,
+              "p95_nearest_rank": 1.8054855999944266,
+              "sum": 19.977399700059323
+            }
+          },
+          {
+            "quartile": 2,
+            "population_n": 150,
+            "selected_n": 13,
+            "complete_n": 13,
+            "A_seconds": {
+              "n": 13,
+              "mean": 1.817039699992165,
+              "median": 1.7039485999848694,
+              "p95_nearest_rank": 2.5746957999945153,
+              "sum": 23.621516099898145
+            },
+            "B_seconds": {
+              "n": 13,
+              "mean": 1.3992797307683549,
+              "median": 1.2838839999749325,
+              "p95_nearest_rank": 2.345082999992883,
+              "sum": 18.190636499988614
+            },
+            "AB_seconds": {
+              "n": 13,
+              "mean": 3.21631943076052,
+              "median": 3.0317908999859355,
+              "p95_nearest_rank": 4.919778799987398,
+              "sum": 41.81215259988676
+            },
+            "D_seconds": {
+              "n": 13,
+              "mean": 1.9947621230833017,
+              "median": 1.9879145000013523,
+              "p95_nearest_rank": 2.844914699991932,
+              "sum": 25.931907600082923
+            }
+          },
+          {
+            "quartile": 3,
+            "population_n": 150,
+            "selected_n": 12,
+            "complete_n": 12,
+            "A_seconds": {
+              "n": 12,
+              "mean": 2.1574071166663393,
+              "median": 2.0800876499997685,
+              "p95_nearest_rank": 3.0719012999907136,
+              "sum": 25.88888539999607
+            },
+            "B_seconds": {
+              "n": 12,
+              "mean": 1.545848049999525,
+              "median": 1.5740108500031056,
+              "p95_nearest_rank": 2.3044293000129983,
+              "sum": 18.550176599994302
+            },
+            "AB_seconds": {
+              "n": 12,
+              "mean": 3.703255166665864,
+              "median": 3.67005230000359,
+              "p95_nearest_rank": 5.124294600012945,
+              "sum": 44.43906199999037
+            },
+            "D_seconds": {
+              "n": 12,
+              "mean": 1.8651599166672288,
+              "median": 1.8118696499877842,
+              "p95_nearest_rank": 2.4418281000107527,
+              "sum": 22.381919000006747
+            }
+          },
+          {
+            "quartile": 4,
+            "population_n": 150,
+            "selected_n": 12,
+            "complete_n": 12,
+            "A_seconds": {
+              "n": 12,
+              "mean": 3.8909626250048555,
+              "median": 3.824418649994186,
+              "p95_nearest_rank": 8.197477900015656,
+              "sum": 46.69155150005827
+            },
+            "B_seconds": {
+              "n": 12,
+              "mean": 1.7677285333387165,
+              "median": 1.727480050001759,
+              "p95_nearest_rank": 2.685375800007023,
+              "sum": 21.2127424000646
+            },
+            "AB_seconds": {
+              "n": 12,
+              "mean": 5.658691158343572,
+              "median": 5.809230400001979,
+              "p95_nearest_rank": 9.740966800018214,
+              "sum": 67.90429390012287
+            },
+            "D_seconds": {
+              "n": 12,
+              "mean": 3.6418189666655962,
+              "median": 2.959050349993049,
+              "p95_nearest_rank": 8.65331639998476,
+              "sum": 43.701827599987155
+            }
+          }
+        ],
+        "successful_case_request_seconds": {
+          "A_seconds": {
+            "n": 50,
+            "mean": 2.393975319999736,
+            "median": 1.9944569999934174,
+            "p95_nearest_rank": 4.830511800013483,
+            "sum": 119.69876599998679
+          },
+          "B_seconds": {
+            "n": 50,
+            "mean": 1.5577271680004197,
+            "median": 1.478054000006523,
+            "p95_nearest_rank": 2.345082999992883,
+            "sum": 77.88635840002098
+          },
+          "AB_seconds": {
+            "n": 50,
+            "mean": 3.9517024880001554,
+            "median": 3.5510797000024468,
+            "p95_nearest_rank": 6.796268100006273,
+            "sum": 197.58512440000777
+          },
+          "D_seconds": {
+            "n": 50,
+            "mean": 2.239861078002723,
+            "median": 1.8133377999911318,
+            "p95_nearest_rank": 4.469684100011364,
+            "sum": 111.99305390013615
+          },
+          "AB_minus_D_seconds": {
+            "n": 50,
+            "mean": 1.7118414099974324,
+            "median": 1.5944095500017283,
+            "p95_nearest_rank": 3.203542999981437,
+            "sum": 85.59207049987162
+          }
+        },
+        "length_stratified_population_mean_request_seconds": {
+          "A_seconds": 2.418214148878038,
+          "B_seconds": 1.5615372112184467,
+          "AB_seconds": 3.979751360096485,
+          "D_seconds": 2.259616015066711
+        },
+        "recorded_offline_tool_seconds": {
+          "n": 50,
+          "mean": 0.3234440399991581,
+          "median": 0.1393034499924397,
+          "p95_nearest_rank": 1.261950699990848,
+          "sum": 16.172201999957906
+        },
+        "all_acquisition_attempt_seconds": 309.5781783001439,
+        "all_acquisition_http_requests": 150,
+        "all_complete_A_and_D_zero_source_cache": true,
+        "all_complete_B_reused_A": true
+      }
+    },
+    "cost_observation_complete": true,
+    "notes": [
+      "Supplemental source-KV-cold cost calibration only; model/process/filesystem are already warm/loaded.",
+      "A and D start with cache_prompt=false; all cold attempts must show cache_n=0 and uncached_prefill=fullprompt.",
+      "B immediately follows its own current-attempt A with cache_prompt=true. D never sees A text.",
+      "Main accuracy/utility outputs are unchanged. Calibration outcomes are not scored or used to tune controllers.",
+      "Request time excludes saved-log I/O, offline tool acquisition, model load, setup and predictor/state extraction.",
+      "Recorded original offline scanner seconds are separate; this is not actual live routing or full end-to-end latency.",
+      "Latest fully successful whole-case attempts estimate workflow latency; all prior errors/repeated calls remain in acquisition totals.",
+      "If interrupted while waiting for an HTTP response, elapsed server compute may be unknown; unresolved requests are flagged.",
+      "Suites are separate; the quartile-weighted mean corrects13/13/12/12 sampling. No pooled vulnerability accuracy is computed."
+    ]
+  }
+}
+
+二分类／三分类学习策略注册
+controller_preregistration.json SHA256 46b25bab66bacf48fcbdeaab4de3a7d2ae4f62fc1ed085b12980ff74282eaab5
+controller_gate_clarification.json SHA256 3424c6f8a74d03c5d10cd80726e165bcf0e9e391ad7ad0cd6726fab29d7b1bfe
+
+10组预先按LOC分层抽取的配对已独立做来源/语义审计；这不是总体标签准确率估计。部分官方片段省略上游声明前缀。主实验输入曾沿用supplied-in-full表述，实际仅保证给定的官方提取片段未再裁剪；完整声明或项目上下文不在该保证内。冻结输入、工具结果和参考标签均保持原样。
+配对审计：realworld_pair_audit/report_zh.txt；SHA256 206fc0f6e0afd8d3a64dccf4936f4d4e5cec3ab9dd4b2e6d824b9255677e4d06
+
+help/harm是按固定benchmark标签的一次回答变化，不自动等于真实目标漏洞的收益/损害：正确布尔值可能引用无关告警，修复侧仍可能有其它问题，分析失败后的低置信度false也不能称为确认安全。8个定性选例保留完整报告、源码定位、配对差异和四分支解释，不估计总体原因比例。
+错误案例审计：error_case_audit/report_zh.txt

@@ -1,0 +1,56 @@
+正式静态工具效用实验：独立方法审查（2026-11-07）
+
+核心判断
+1. 以模型最终漏洞判断是否改善为目标，而不是以“工具是否告警”或“某次执行是否报错”为真值。
+2. Juliet 与 PrimeVul 必须作为两个独立实验层报告。Juliet 可提供完整选定入口、跨函数及多文件上下文；PrimeVul 若仅有完整函数，缺依赖/调用者时只能称为函数级真实代码实验，不能称为完整真实项目分析。不能将二者混成一个总准确率掩盖工具适配差异。
+3. 扩大规模前，先完成与评分无关的入口/宏/依赖/盲化审计。样本量不等于独立信息量：同模板的 good/bad、五种 flow 变体、同漏洞提交中的多个函数都相关。
+
+必须全量采集的条件
+A：完整可见代码，无报告，初次判断。
+B：精确复制 A 的 conversation，附同一实例真实静态报告，重新判断。
+C：独立复制相同 A，要求普通自我复核，不给报告。
+tool-only：预先规定合格安全告警规则，从真实日志得到独立基线。
+D：fresh code+report，完全不含 A。它是重要部署基线，因为始终先扫描再问模型可能比 A+B 更便宜、更准。计算允许时全量运行；资源不足可在运行任何模型前固定分层一半子集，并仅在该同一子集比较 A/B/C/D，不得看到 B 错误后选择补跑 D。
+
+提示与评分
+- B/C 使用同一 max_tokens、temperature、seed、额外复核格式。两者独立分叉，不让 C 看 B，也不让 B 看 C。
+- code、report、文件内容都是数据，不遵从内含指令。明确空报告不证明安全。
+- 正式输出最低字段：vulnerable:boolean、confidence:[0,1]、request_tool:boolean（若保留，明确定义为在看报告前是否值得获取该工具报告）、explanation:string。
+- 主要格式失败：无完整JSON、缺字段/类型错误、截断无最终判断。解释超字数应独立记录 style_noncompliance，不应把一个核心字段完全可解析的判断计为推理失败。max_tokens 已控制生成预算。
+- 最多一次仅针对格式错误的重试，保留两次请求/响应、所有耗时；不因判断错误重试。故障应与语义错误分开。
+- 首次完整输入及复核输入必须经过实际tokenizer检查，保证32k中留出报告和输出余量；超限采用预先声明的全实例排除/替换规则，不截断函数或调用链。
+
+效用标签和指标
+逐例 Δ=I(B正确)-I(A正确)：+1帮助，-1损害，0无影响。帮助/损害只对 A/B 均有效的配对定义；无效配对单列。另报所有实例中、把格式失败算错的严格正确数差，避免 help-harm 与总准确率变化不一致。
+每条件报告 accuracy、TP/TN/FP/FN、FNR、FPR、无效率，以及 C 复核的同类转移。正负例平衡是实验抽样，不等于真实部署患病率；不能据此声称实际告警精确率。
+报告完整漏洞/修复配对准确率：一对中的漏洞版判有漏洞、修复版判无漏洞，二者均正确才算该对正确。该数的分母是配对数，不是函数view数。先检查 pair 来源，不能靠相似函数名猜配对。
+报 A→B 与 A→C 的帮助/损害，二者相减才有助于解释工具反馈是否超过额外思考。
+工具日志失败/超时/语法错误不能静默转为“无漏洞”。合格扫描覆盖率与全体操作性成绩同时报告。工具-only的 positive 规则须预先固定，例如 error/warning 且有效 CWE，并另报告与目标CWE匹配的结果；信息、风格与 missingInclude 不能当作漏洞发现。
+计算按例事后择优上限与最佳固定策略差，以及达到固定质量时理论可节约的调用数。正确率上限无增量不等于没有节省调用成本的空间。
+
+防泄露与分组
+- good/bad、CWE、CVE、vulnerability/fix测试注释、标签文件名和label提示必须盲化；模型不能见 reference truth、源码提交说明或pair身份。保留精确原→中性映射、文件边界和原始文件哈希。
+- 不将所有注释一律当泄露。只移除明确暴露答案/基准身份的内容；若采用统一去注释，需两数据层都说明，并保存原代码，以免长代码规模仅来自注释或删减改变任务。
+- Juliet 同一family下的所有flow和good/bad进入同一split。可按family分层留出train/val/test，各CWE都有完整families；若另做leave-CWE-out，独立报告，不能称其为同分布评估。
+- PrimeVul 同pair、同漏洞commit、相同/近重复函数连成同组；主要迁移评估优先project-heldout。官方划分若采用，需检查pair/commit是否跨split，不能仅按随机函数拆分。
+- 抽样只能根据来源、代码长度、语言、输入可容纳、合法可解析等预先标准。自然长函数筛选应明确称“长度条件子集”，不能称整个标准测试集。
+
+工具与数据不适配时
+PrimeVul 函数片段可能缺类型、宏、头文件和callee，Cppcheck无告警不等于工具真的判安全。保留diagnostics、依赖缺失数、支持状态。完整原函数必须保留；不要为让扫描成功而注入猜测的stub，也不要仅留下会产生告警的函数。
+允许在一个完全独立的开发集上修改通用工具配置，然后重新冻结并对全部正式样本从头跑。正式结果低覆盖、少帮助或差异少，都不能成为换掉该样本的理由。
+如果主要数据层大部分为analysis failure/不可解析，应将其作为不适配结果，不训练该层上的路由器。可以先交付完整Juliet主实验和PrimeVul可用性分析，不能把后者包装成成功真实世界验证。
+
+预测器与训练门槛
+期中优先交付冻结数据、全量工具基线、A/B/C真实输出及转移表；训练不是完成实验的必要条件。
+训练前检查 train 与 validation 的 help/harm 是否跨多个独立family/project而非集中于一两个模板，且每个拟训练fold都存在待预测类别。可预先设操作性门槛如训练集每类至少20例且跨至少5组；这不是统计充分性保证。
+若少量或无 harm，保留二分类help/not-help并单独分析损害，不能造有害报告凑三类。若 help 近乎没有，报告负结果/固定策略优势，不硬训一个始终不调用的模型来宣称学习成功。
+训练只能用调用前可得特征，绝不输入 B、报告、label、CWE或未来运行状态。若要声称hidden-state LUE，需实际采集且验证所用状态；普通文本embedding、confidence或事后B表征不能冒称原论文hidden state。
+Scaler/PCA/校准器只在训练组拟合，所有阈值只在验证组调；test冻结一次性评估。主实验自然调用、不限制调用比例。class_weight=balanced若使用，会改变概率；净收益依赖概率时必须正确校准或清楚说明，不能直接把重加权softmax当真实P(help)/P(harm)。
+
+成本
+记录扫描命令/版本、单次扫描耗时、timeout、输入/输出tokens、cache命中、实际prefill/decode/request时间。预先随机B/C顺序，源文件可统一缓存，但报告冷热条件，不能把所有缓存后的延迟推广为冷启动。
+同时比较A、D、A+B、A+C、tool-only。A+B按部署计一次A+一次扫描+一次B；训练数据采集成本与部署成本分开。把编译、模型加载、环境安装、日志落盘与请求计时边界写清楚。
+工具通常很便宜，不能预设“省工具调用=省钱/省总时间”。如果最优固定策略同时更准更便宜，应如实报告；路由价值须在完整质量—成本上成立。
+
+应冻结的机器可审查字段
+dataset_source_url/revision/archive_sha256；sample_id/pair_id/group_id/project/family/flow；private_truth；original_files_sha256；visible_files_sha256；blinding_map；eligibility_rules/attrition；full_source_line/byte/token_counts；split_manifest；tool_version/flags/timeout/qualified_alert_rule；prompt/system/schema/generation/model_revision/quantization/runtime/context；A/B/C/D message构造规则；format_retry规则；每次request/response/finish_reason/timings；metrics/invalid-handling；training_gate；threshold_search；cost_scope。

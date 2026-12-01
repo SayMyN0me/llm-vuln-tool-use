@@ -1,0 +1,6 @@
+# The research scripts record their own SHA-256 in the results they write, and
+# frozen copies of them sit next to those results. Keep every byte under
+# experiments/ exactly as it is: no line-ending conversion.
+experiments/** -text
+
+*.md text eol=lf
