@@ -18,11 +18,13 @@ C 是关键的对照：没有它，A 到 B 的任何变化都可能被算到报�
 
 ## 结果
 
-所有数字都是相对基准标签的严格准确率：回答"不确定"或格式不合法都算错。标签是平衡的，所以一律答"安全"或一律答"有漏洞"都是 50%。数字出自 [`experiments/results/`](experiments/results) 下保存的报告，每张表都注明了来源文件。
+所有数字都是相对基准标签的严格准确率：回答"不确定"或格式不合法都算错。标签是平衡的，所以一律答"安全"或一律答"有漏洞"都是 50%。数字出自 [`experiments/results/`](experiments/results) 下保存的记录，每张表都注明了来源文件；`python scripts/verify.py` 会从逐例记录把每张表重新算一遍。
 
 ### 真实运行得到的 sanitizer 报告有用，单纯再问一遍没用
 
-500 个 Juliet 入口，分 50 组。来源：[`dynamic_vulnerability_2026_11_09/analysis/report_zh.txt`](experiments/results/dynamic_vulnerability_2026_11_09/analysis/report_zh.txt)。
+500 个 Juliet 入口，分 50 组。来源：`dynamic_vulnerability_2026_11_09` 下的 [`analysis/summary.json`](experiments/results/dynamic_vulnerability_2026_11_09/analysis/summary.json) 和 [`analysis/statistics_summary.json`](experiments/results/dynamic_vulnerability_2026_11_09/analysis/statistics_summary.json)。
+
+![各分支的准确率及 bootstrap 区间](experiments/results/dynamic_vulnerability_2026_11_09/analysis/figures/fixed_flow_accuracy.png)
 
 | 分支 | 准确率 | 工具调用率 |
 |---|---|---|
@@ -30,10 +32,11 @@ C 是关键的对照：没有它，A 到 B 的任何变化都可能被算到报�
 | **B 读 ASan/UBSan 报告后** | **66.4%** | 100% |
 | C 普通复核 | 45.6% | 0% |
 | D 先读报告 | 48.4% | 100% |
-| S 文字推演 | 50.4% | 0% |
+| S 直接用文字推演 | 50.4% | 0% |
+| S 按函数层次逐个推演（参考 MGDebugger） | 45.6% | 0% |
 | 由模型自己决定要不要报告 | 61.4% | 89.6% |
 
-和同一个样本的 A 相比，报告把 135 个错的答案改对了，把 31 个对的答案改错了，另外 334 个的对错没有变。如果事后在 A 和 B 之间逐例择优，上限是 72.6%。
+和同一个样本的 A 相比，报告把 135 个错的答案改对了，把 31 个对的答案改错了，另外 334 个的对错没有变。净提升 20.8 个百分点，95% 区间是 16.2 到 25.2（按 50 个组做 bootstrap，重采样 1,000 次）。如果事后在 A 和 B 之间逐例择优，上限是 72.6%。
 
 更早的一个实验用 5 个小型 C 库的 72 个固定输入，问的是另一个问题（这个输入跑起来会发生什么），方向相同：不给运行报告 44.4%，给了之后 77.8%（[`budget_curves.csv`](experiments/results/dynamic_budget_2026_11_09/analysis/budget_curves.csv)）。
 
@@ -65,6 +68,18 @@ sanitizer 实验里，预测器看的是调用前就知道的 7 个数（模型�
 
 两个都没有超过固定规则：二分类几乎不调用，结果贴近 A；三分类几乎总调用，结果低于 B。
 
+调用率差这么多，两者没法直接比，所以又让它们调用同样多的次数：在每个留出的组里，各自调用自己排在最前面的那些样本。对照是每组调用次数相同的随机选择，取 100 次抽取的平均。
+
+| 调用比例 | 二分类 | 三分类 | 随机 |
+|---|---|---|---|
+| 30% | 53.4% | 53.2% | 51.8% |
+| **50%** | **56.8%** | **56.8%** | **56.0%** |
+| 80% | 61.6% | 61.4% | 62.2% |
+
+![相同调用预算下的准确率](experiments/results/dynamic_vulnerability_2026_11_09/analysis/figures/matched_call_budget_accuracy.png)
+
+100 次随机抽取里，结果不低于二分类预测器的次数：调用 30% 时 6 次，50% 时 29 次，80% 时 74 次。
+
 静态实验里，预测器读的是模型自己的隐藏状态（A 的提示最后一个 token 处的 3,584 维向量）。来源：[`static_utility_main_2026_11_07/controllers/report_zh.txt`](experiments/results/static_utility_main_2026_11_07/controllers/report_zh.txt)。
 
 | | Juliet | PrimeVul |
@@ -89,7 +104,14 @@ python experiments/dynamic_vulnerability_router.py route \
 
 每个导出的模型都记录了导出脚本的 SHA-256，以及用来核对结果的分析脚本的 SHA-256。两者和本仓库里的文件一致（`exporter_sha256`、`source_analyzer_sha256` 分别对应 `dynamic_vulnerability_router.py` 和 `analyze_dynamic_vulnerability.py`）。
 
-`python scripts/verify.py` 会把不需要模型和数据的检查都跑一遍：所有脚本能编译；10 个导出预测器里记录的哈希和这里的脚本一致；先导实验和静态主实验随结果保存的采集脚本副本，与当前脚本完全相同；`route` 对每个预测器都能给出决定。CI 在每次推送时运行它。
+`python scripts/verify.py` 会把不需要模型和数据的检查都跑一遍，只用标准库：
+
+- 所有脚本能编译
+- 实验为自己记录的哈希和这里的文件一致（见下一节）
+- 上面每张表从逐例记录重新计算，结果相同：静态实验的 1,100 行、它的预测器的逐例决定，以及 sanitizer 实验每个预测器的 500 个逐例决定
+- `route` 对 10 个导出预测器都能给出决定
+
+CI 在每次推送时运行它。
 
 ## 实验是怎么防止自己骗自己的
 
@@ -97,7 +119,7 @@ python experiments/dynamic_vulnerability_router.py route \
 
 - **输入和提示在调用模型之前就冻结。** 主要实验都有一个 `prepare` 步骤写出样本清单和确切的提示，`run` 步骤只读取它们。
 - **每个采集脚本都记录自己的哈希。** 结果文件里带着写出它的脚本的 SHA-256，脚本的副本也保存在结果旁边（`runner_frozen.py`）。先导实验和静态主实验的那份副本，与本仓库里的脚本逐字节相同。
-- **分析阶段不调用模型。** `analyze_*` 脚本只读保存下来的回答。预测器的设计在主实验的回答产生之前就写定了（`freeze_static_controller_design.py`）。
+- **分析阶段不调用模型。** `analyze_*` 脚本只读保存下来的回答。预测器的设计在主实验的回答产生之前就写定了（`freeze_static_controller_design.py`）。sanitizer 实验的登记文件就在仓库里：[`controller_preregistration.json`](experiments/results/dynamic_vulnerability_2026_11_09/controller_preregistration.json) 的时间早于第一个模型回答，里面写着分析脚本的 SHA-256，而它正是这里的 `analyze_dynamic_vulnerability.py` 的哈希。
 - **审计是单独的程序。** `audit_*` 脚本回到保存的文件上重新核对，不生成也不执行任何东西。
 - **模型写出的任何内容都不会被执行**，静态实验也从不运行基准程序。收集 sanitizer 证据的脚本看不到标签。
 
@@ -139,16 +161,16 @@ python experiments/dynamic_vulnerability_router.py route \
 
 ## 运行实验
 
-这个仓库保存的是代码和结果摘要，不包含重新运行实验所需要的东西：
+这个仓库保存的是代码、方案和登记文件、报告，以及计算各张表所用的逐例记录：静态实验里每个样本的标签和各分支的判断，sanitizer 实验里每个预测器的决定及其效果。它不包含重新运行实验所需要的东西：
 
 - 模型权重（Qwen2.5-Coder-7B-Instruct，Q4_K_M GGUF）和 llama.cpp（b11756 版），放在 `experiments/models/` 和 `experiments/tools/` 下
 - 基准数据（Juliet、PrimeVul、CASTLE、SecurityEval）和那 5 个 C 库，放在 `experiments/data/` 和 `experiments/vendor/` 下
 - Cppcheck 2.14.0；动态实验还需要带 ASan 和 UBSan 的 Linux 或 WSL 编译工具链
-- 原始运行的逐例记录；这里只有它们的汇总
+- 原始运行的提示、模型的原始回答和 sanitizer 日志
 
 Python 依赖在 `experiments/requirements.txt`（Bandit，用于 SecurityEval 基线）和 `experiments/requirements-dynamic-budget.txt`（NumPy、SciPy、scikit-learn、Matplotlib，用于分析、预测器和画图）。
 
-有四个脚本是原文件的节选，不是完整文件：`dynamic_component_pilot.py`、`dynamic_budget_corpus.py`、`audit_simulation_fidelity.py`、`prepare_arvo_dynamic.py`。各自的文档字符串写明了节选保留了什么。
+文件保持实验留下的原样，只做了一类改动：4 个 PowerShell 脚本和 4 个结果文件（sanitizer 实验的 `statistics_summary.json`、`analyzer_freeze_receipt.json`、`DELIVERY_zh.txt`、`REPRODUCE_zh.txt`）里原机器的绝对路径改成了相对路径。别处为这 4 个结果文件记录的哈希，对应的是改动之前的版本。
 
 ## 局限
 
