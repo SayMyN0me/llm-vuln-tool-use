@@ -1,0 +1,18 @@
+{
+  "recorded_utc": "2026-11-07T21:19:32.973042+00:00",
+  "original_registration_sha256": "46b25bab66bacf48fcbdeaab4de3a7d2ae4f62fc1ed085b12980ff74282eaab5",
+  "reason": "The phrase >=5 outer grouping units is ambiguous: each leave-one-CWE-out training fold has only four CWEs. Gates concern diversity of code families, not five held-out mechanisms.",
+  "clarification": {
+    "juliet_gate_groups": "row.group_id, the original code family (40 training families per outer fold)",
+    "primevul_gate_groups": "row.group_id, the canonical leakage-connected repository/CVE/commit evaluation_group"
+  },
+  "unchanged": [
+    "minimum 20 help and 20 harm",
+    "minimum five code groups for each required class",
+    "Juliet outer and inner CWE isolation",
+    "PrimeVul outer and inner evaluation-group isolation",
+    "training-only preprocessing and threshold tuning",
+    "full test scoring and gate fallback"
+  ],
+  "timing": "Clarified during model collection, before the root or controller agent inspected any LLM efficacy or utility-class counts. Dataset selection and model prompts are unchanged."
+}

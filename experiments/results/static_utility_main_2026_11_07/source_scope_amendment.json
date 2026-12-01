@@ -1,0 +1,17 @@
+{
+  "recorded_utc": "2026-11-07T21:55:05.463493+00:00",
+  "original_protocol_sha256": "d7f3be65f0955167fc8130c67c1996796f5c287b0b1cdf9f1e8479386696359c",
+  "finding": "A source audit of ten preselected PrimeVul pairs found that some official func extracts omit standalone preceding return-type/modifier lines. Complete preservation of an official extract is not equivalent to a complete compilable upstream function declaration or project.",
+  "correct_scope": "600 full official function-level extracts, unshortened by this project, from 300 vulnerability/fix pairs. Some declarations and project dependencies are absent. Reported original_lines are lines of the official extract.",
+  "frozen_prompt_caveat": "The main frozen prompt described the target function as supplied in full. Preserve that original prompt for reproducibility and disclose this description was too strong; do not interpret model/tool results as full-project analysis.",
+  "unchanged": [
+    "all 1100 main inputs and their hashes",
+    "all benchmark labels",
+    "main sampling and eligibility",
+    "main A/B/C/D prompts and decoding",
+    "pre-call feature definition",
+    "registered primary controllers and group splits"
+  ],
+  "diagnostic_control": "Retain all ten audit pairs. Recover missing declaration prefixes only from verified upstream parent/fix files, without guessing headers or stubs. Compare as-provided versus declaration-restored variants under identical secondary tool/model conditions. Keep these controls out of main accuracy and controller training.",
+  "interpretation": "This is an audit-driven descriptive correction and secondary sensitivity test, not a reason to remove hard main examples or relabel them. No root LLM efficacy or utility-class analysis has been inspected at amendment time."
+}

@@ -1,0 +1,128 @@
+静态安全工具收益实验：复核与复现说明
+
+本说明属于2026-11-07开始的静态工具实验。是否完成以各阶段summary.json为准；打包器只在全部主数据、隐藏态、控制器、成本控制、声明控制、图表和期中摘要齐全时生成最终ZIP。这里没有把软件自测的模拟响应当作科研成绩。
+
+1. 研究对象与材料边界
+
+问题是在给定模型、提示和静态工具配置下，预测外部报告能否改善漏洞判断，并据此自主选择是否咨询报告。预测器没有固定调用比例。
+
+真实代码层：PrimeVul official train paired split的复杂子集，300漏洞/修复配对、600个官方函数提取片段，正负各300。片段80–2929行，中位165行；完整官方片段未被本项目进一步缩短。299个仓库/CVE/提交连接评估组并不等于600个独立程序。官方valid/test只做过库存统计，没有参与本轮抽样、模型推理或阈值调参。本轮不是官方测试集成绩。
+
+重要更正：上游源码审计发现部分官方片段省略了独立一行的返回类型或修饰符。因此“保留完整官方片段”不等于“完整可编译函数声明”，更不等于完整真实项目。冻结时个别提示和SOURCE_AND_SCOPE_zh.txt中的“完整函数”表述过强；原文保留供追溯，后续解释以source_scope_amendment.json和realworld_pair_audit为准。头文件、宏、调用者和被调用函数可能缺失，工具解析失败不得算成安全结论。
+
+受控层：Juliet 1.3固定子集，500个选定入口视图，250安全/漏洞配对、50相关代码家族、5类CWE。300个视图含多个case文件，406个存在跨函数调用。500/500已完成编译和链接检查，但没有执行漏洞程序。case源码中位45行，公共support代码不算作case复杂度。它是合成受控数据，不能称完整真实应用。
+
+两层分别报告，不能混成一个总体检测成绩。平衡标签下常量预测即可得到50%单例标签一致率，但安全/漏洞配对两侧都对的比例为0。指标主要是与公开基准标签的一致性，不是生产漏洞覆盖率或安全证明。
+
+2. 模型、工具与四种条件
+
+Qwen2.5-Coder-7B-Instruct，官方GGUF Q4_K_M。
+revision：13fb94bfda8c8cf22497dc57b78f391a9acb426a。
+模型文件SHA256：509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c。
+llama.cpp b11756/CUDA 12.4，RTX 4080 Laptop 12GB；主采集两个并发slot，每序列32768上下文，greedy、seed1701、输出上限512。
+Cppcheck 2.14.0，主配置check-level=exhaustive；标准、平台、posix模型、CTU参数和实际每例命令保存在工具protocol/records中。normal配置作为真实工具补充对照保留。Juliet只计目标case文件告警，support-only告警单列。
+
+A：代码初判。
+B：从同一个A独立分叉，增加真实静态报告后复核。
+C：从同一个A独立分叉，普通自我复核，无工具报告。
+D：全新代码+报告对话，不读取A/B/C回答。
+
+A.request_tool只是模型自报需要静态报告的诊断字段；A没有获得Cppcheck具体能力或成本说明，不能把它称为充分优化的原生agent调用策略。
+
+主采集是1100×4个预设条件终态。实际HTTP调用数须按原始请求、重试和跳过状态计数，不能把格式失败或跳过伪称成功调用。仅核心JSON/布尔字段/完成状态错误触发一次格式重试；解释超字数只是style标记。
+
+help=初判错、工具复核对；harm=初判对、工具复核错；其它有效配对为neutral。A/B无效时不造效用标签，测试仍保留并严格算错。B-A变化还包含多思考一轮，因此C和同调用掩码的C替换对照用于区分额外复核与真实工具信息的作用。
+
+3. 隐藏态和控制器
+
+隐藏态是同一Qwen模型在精确A输入最后token处、最终output_norm之后/lm_head之前的3584维float32表示。不是另一个语义embedding模型，也不是模型自报confidence。CPU探针将last pooling与逐token输出最后一行逐位核对，并做固定长度因果前缀检查；原始成功/失败诊断、源码证据均保留。
+
+本实现额外运行一次forward提取表示，不声称免费复用了A生成中的内部状态。提取请求、分词、失败尝试和耗时计入记录。训练特征不包含报告、CWE、项目、配对身份、真值或工具后回答。
+
+预处理为训练折专用StandardScaler+PCA16，分类器为L2 logistic regression(C=1)。二分类收益head和三分类head使用匹配的表示与估计器；这是本项目的binary-LUE-inspired基线，并非原论文MLP逐参数复现。
+
+三分类调用条件为P(help)-P(harm)>0。二分类阈值仅在内层训练分组上选择；无固定调用配额。Juliet外层按CWE留一，PrimeVul按仓库/CVE/提交等连接组做五折。预处理、拟合和阈值均不接触对应外层测试数据。
+
+门槛、缺类回退和澄清完整保存在controller_preregistration.json和controller_gate_clarification.json。门槛失败的测试点不丢弃，标明Never回退和已训练覆盖，不能把回退成绩称作训练模型改进。LNE和直接漏洞标签probe仅作附加诊断。
+
+这些是使用全部真实采集结果的分组held-out离线策略重放。自然调用率表示预测器在测试点会选多少次调用，不表示采集阶段已经少运行了工具。
+
+4. 成本与两项独立控制
+
+主采集两个并发请求的耗时会重叠，不能相加当墙钟或GPU小时。主D虽然不见A文字，却可复用A预热的源码KV缓存，其D-only时间不能冒称独立冷输入部署时间。
+
+成本控制：在未按模型成绩筛选的100例子集上，每层50例，按冻结的A提示token四分位取13/13/12/12，seed1701。独立单slot同模型测A源缓存冷开始→B合法复用A，以及D独立源缓存冷开始；块顺序预先随机。cache_prompt=false对应的是源码KV冷，不是模型进程、权重、CUDA或文件系统冷启动。失败/中断保留，新attempt重新测整个case，不偷用之前A响应假装缓存仍暖。工具离线秒数单列。
+
+声明控制：预先盲审选中的10个漏洞/修复配对，共20个基础输入，每个有as-provided与上游声明前缀还原版本，合计40输入。函数体字节不动，没有猜头文件或造stub。相同honest任务措辞、同模型单slot、所有请求源码缓存关闭，独立跑A/B/C/D。10个未改变的基础输入是重复阴性对照。这160个预设模型条件及40次工具扫描不混入主1100实例或预测器训练；不能据此估计总体标签质量。
+
+独立事后规则诊断：post_call_guard_diagnostics中的G1/G2/G3在查看主基线后提出，只作探索性分析，不是事先注册的验证结论。G1扫描后仅把有效报告交给B；G2仅把有效且存在目标告警的报告交给B；G3扫描后只选一次A或D。三条规则都已调用静态工具，静态调用率为100%，不能当作调用工具前的收益预测器，也不能声称省掉扫描。规则选择只使用报告status和目标告警数，不使用标签、目标CWE、模型正确率或学习头输出。它们只重放既有真实响应，没有新增模型或工具调用，尚未在独立测试集验证。design.json保留其事后时点；input_snapshots保留生成诊断时的主summary/CSV哈希对应版本，后续主报告更新时间不会抹掉来源。
+
+若仅修改报告措辞或渲染，原计算summary中的代码SHA仍保留。精确匹配该SHA的旧计算脚本、当前渲染脚本、render_metadata和旧版报表一起存档；打包器按原记录SHA解析计算脚本快照，不跳过校验，也不改summary来迁就新代码。
+
+外部API与GPU租赁费用为0；本地电费和折旧未估计。GPU服务驻留墙钟来自server启动/身份校验关闭记录，包含加载、空闲与准备，并不是按利用率加权的GPU时间。主run invocation另外给出采集墙钟。PACKAGE_SUMMARY.json中不会用并发请求秒数伪造GPU小时。
+
+5. 文件入口
+
+output/reports/static_utility_midpoint_2026_11_07.html：面向汇报的简短摘要。
+output/figures/static_utility_main_2026_11_07/：数据分布、固定基线、分组策略图。
+results/static_utility_main_2026_11_07/analysis/：固定策略全量报告、逐例CSV、汇总JSON。
+同目录controllers/：每折模型、实际OOF预测、门槛/回退、区间及同掩码C诊断。
+同目录model_raw/：每条件原始请求、响应、重试、结果。
+同目录prompts/：冻结的完整实际提示与报告片段。
+同目录hidden_states/：向量、输入/模型/向量哈希及全部提取尝试。
+同目录cost_control/：独立冷源码缓存成本控制的100例选择与请求。
+同目录realworld_pair_audit/：10组上游提交、函数token和声明审计。
+同目录declaration_model_control/：独立声明控制的模型结果。
+同目录post_call_guard_diagnostics/：真实结果上的事后固定规则、逐例重放和输入快照；非预注册训练结果。
+同目录controllers/IMPLEMENTATION_zh.txt：控制器实现说明，软件自测与科研成绩明确区分。
+data/realworld_utility_2026_11_07/：选中原始片段、模型可见views、来源/分组/去重与转换记录。
+data/juliet_complex_2026_11_07/：实际入口视图、共同support、映射和原始来源。
+results/juliet_complex_2026_11_07/：编译、静态扫描、scope、完整性和机制控制记录。
+results/primevul_utility_cppcheck*_2026_11_07/：normal/exhaustive扫描；解析/上下文失败为invalid，非safe。
+
+编译二进制、工具/推理runtime和vendor依赖不入材料包。software_test/mock和analysis/partial不入最终科研结果包，避免与真实成绩混淆。原始已知失败、格式重试、未完成成本attempt及探针诊断保留。未选中的原始全量train/valid/test数据文件不入包，可按下载manifest固定URL与SHA获取。
+
+源码来源与版权保持原项目属性。实验代码仓库或镜像的MIT声明不自动重新许可所有上游源码。材料用途为本地课程研究，打包器不公开发布、推送仓库或发送给他人。
+
+6. 只分析现有数据（不需要模型或GPU）
+
+以下命令在材料包解压后的工作区根目录运行。原始日志中的本机绝对路径保留用于追溯；分析和绘图脚本以工作区ROOT定位相对材料。
+
+  python analyze_static_security_utility_main.py
+  python analyze_static_guard_rules.py
+  python train_static_utility_controllers.py progress
+  python plot_static_utility_experiment.py --results --controllers
+  python build_static_midpoint_brief.py
+
+重新训练已存在的向量属于独立重分析，不能覆盖原结果：
+  python train_static_utility_controllers.py train --output results/static_utility_main_2026_11_07/controllers_repeat
+
+学习依赖安装到专用vendor，不改全局：
+  python -m pip install --target vendor/static_utility_learning scikit-learn==1.6.1 scipy==1.15.2 numpy==2.2.6 joblib==1.4.2 threadpoolctl==3.6.0
+绘图的matplotlib为3.10.1、numpy为2.2.6；完整实际传递依赖版本在ZIP根目录PACKAGE_DEPENDENCIES.json。模型/工具分析脚本多数仅用Python标准库；HTML/TXT和PNG可直接阅读，无需安装Python。
+
+7. 实际重跑与进程顺序
+
+在另一份工作区副本中重跑，保留本包原始目录。源码、报告、协议和已保存result有拒绝覆盖/断点复用机制；对新一轮应使用独立输出目录或在副本中明确备份相应结果。不能删除当前原件后声称新的输出就是旧实验。不要在原工作区再次启动complete_static_utility_run.ps1。
+
+需要相同GGUF权重和llama.cpp b11756 CUDA runtime，默认放在models/和tools/的相同相对位置；这些大文件未打包。Cppcheck2.14.0在tools/cppcheck-2.14.0。Juliet编译需要WSL Ubuntu/GCC，实际本轮版本见编译记录。不要执行benchmark二进制。
+
+本轮顺序如下（命令仅供在隔离副本理解和复现，不是要求同时启动）：
+  1) 固定数据、盲化/去重、工具报告及实际完整提示；参考prepare_*、run_primevul_utility_cppcheck.py的--help和各protocol。
+  2) start_static_utility_server.ps1启动18082、2slots；static_security_utility_main.py prepare/run --suite all采集四条件。
+  3) 全量审计后，stop_owned_static_server.ps1按实际server_process.json核验路径和启动时间关闭自己的服务。
+  4) start_static_hidden_state_server.ps1启动18084、1slot；extract_static_utility_hidden_states.py --run --longest-first --url http://127.0.0.1:18084 --server-record results/static_utility_main_2026_11_07/server_embedding_process.json。
+  5) 关闭自己的embedding服务；train_static_utility_controllers.py train做已注册的分组验证。
+  6) start_static_cost_server.ps1启动18085、1slot；static_utility_cost_control.py --run --url http://127.0.0.1:18085 --server-record results/static_utility_main_2026_11_07/cost_control/server_process.json。
+  7) 同专用服务运行run_static_declaration_control.py run，显式提供同一个--url和--server-record；再关闭自己的服务。
+  8) 重新分析、画图、生成摘要，最后打包。
+
+服务都只绑定127.0.0.1；始终按实际process record校验身份，不能按进程名称批量关闭。GPU模式串行切换，避免另占一份模型显存。complete_static_utility_run.ps1记录本机Python绝对路径；其它电脑应在新副本中配置自己的Python路径，不能把该路径存在当作已安装依赖。
+
+8. 最终包校验
+
+  python package_static_utility_experiment.py --status-only
+  python package_static_utility_experiment.py
+  python package_static_utility_experiment.py --verify output/experiments/static_utility_main_2026_11_07.zip
+
+未齐全时只显示状态，不生成/改写ZIP。PACKAGE_MANIFEST.json列出除清单自身外每个成员文件的字节数和SHA256；ZIP CRC及成员SHA都在发布前验证。PACKAGE_SUMMARY.json记录状态、范围、遗漏材料、费用与服务驻留墙钟，PACKAGE_DEPENDENCIES.json记录实际专用依赖版本。打包遇到文件变化或冻结哈希不符会保留building文件并拒绝发布为最终ZIP。

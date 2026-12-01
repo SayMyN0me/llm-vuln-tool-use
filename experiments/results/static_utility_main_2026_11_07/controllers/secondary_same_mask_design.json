@@ -1,0 +1,21 @@
+{
+  "registered_utc": "2026-11-07T21:31:44.406772+00:00",
+  "kind": "secondary_diagnostic_not_primary_change",
+  "timing": "Registered during model collection. Parent and controller developer stated no formal model utility results had been inspected.",
+  "heads": [
+    "Binary_LUE",
+    "Three_class",
+    "LNE"
+  ],
+  "selection": "Use exactly the same held-out call mask produced by each original A/B-trained controller; no new head, refitting, threshold selection or C-based model selection.",
+  "intervention": "On selected calls, replace B response with the already collected ordinary self-review C response; otherwise retain A.",
+  "metrics": "Strict accuracy, FNR/FPR, paired group bootstrap B-minus-C accuracy, same-mask costs with C request time and zero external-tool time.",
+  "unchanged": [
+    "primary A/B help-neutral-harm labels",
+    "training gates",
+    "outer and inner splits",
+    "feature definition",
+    "primary policies and report ordering"
+  ],
+  "interpretation": "Checks whether a learned call mask identifies generic benefit from another review or incremental benefit from real tool evidence. The replacement is an offline diagnostic, not a newly trained three-action policy."
+}

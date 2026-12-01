@@ -1,0 +1,38 @@
+控制器实现与运行说明
+
+本文件是实现说明，不是正式科研结果。实现时正式模型数据仍在采集，隐藏态尚未批量提取；软件验证使用独立合成fixture，并明确标记为software_test。
+
+入口：工作区根目录 train_static_utility_controllers.py
+默认命令：
+  python train_static_utility_controllers.py
+只读取模型/特征完成状态，不计算正式效用或输出训练成绩。
+
+依赖固定装在工作区 vendor/static_utility_learning：
+scikit-learn 1.6.1 / scipy 1.15.2 / numpy 2.2.6 / joblib 1.4.2 / threadpoolctl 3.6.0。
+脚本会优先导入该目录并核对版本，不修改系统Python。
+
+软件检查：
+  python train_static_utility_controllers.py self-test
+验证分组隔离、训练专用标准化/PCA、训练标签门槛、阈值平局规则、无效测试样本保留、稀疏类别回退、额外特征费用、同callmask替换C，以及分组bootstrap。全部输出仅在software_test/；它们不能被引用为实测研究结果。
+
+正式训练：
+  python train_static_utility_controllers.py train
+只有所有所选suite的A/B/C/D结果和3584维状态文件齐全，且输入/模型/特征哈希、末token、pooling/norm和探针证明核验通过时才训练。未齐全只打印进度，不生成summary.json或最终报告。
+如需保留不同复现运行，可指定 --output 到新的工作区子目录；已有正式summary.json不会被覆盖。
+
+严格遵守的注册：
+../controller_preregistration.json
+../controller_gate_clarification.json
+secondary_same_mask_design.json
+Juliet外层和内层按CWE隔离；每类至少20例、跨5组的门槛按代码家族计。PrimeVul按repository/CVE/commit/pair连通组隔离。CWE/项目/标签不进入特征矩阵。
+二分类收益、三分类收益、LNE和直接漏洞标签线性探针分别保存逐折模型。直接标签探针仅为诊断控制，不是工具收益预测器。
+这里的Binary_LUE是本项目使用相同隐藏态、预处理和调参范围的匹配logistic二分类效用基线，不是原论文MLP的逐参数复现，也不是原论文发表成绩；Three_class是同等轻量头，训练目标区分help/harm/neutral。同GGUF Q4模型的final-norm状态也不能视作原BF16/PyTorch实验的完全复现。
+
+成本解释：
+研究阶段已实际采集所有分支与所有状态。策略成绩是held-out离线重放；选择调用比例不代表数据采集阶段少调用了工具。
+全状态组成成本计入全部额外state forward/tokenization；必要部署组成列允许已知常量回退关闭特征和路由头。训练头覆盖的每个测试点始终计入额外forward。Always/Never等固定基线不需要特征成本。
+两列均为已实测调用时间的反事实组成，未称为现场端到端路由延迟。源缓存、两槽并行、冷缓存校准、环境加载需分别解释。
+
+正式输出：
+summary.json / report_zh.html / report_zh.txt / per_view.csv / per_view.json / models/
+门槛不满足的折不会删除其测试样本，明确退回Never并显示训练覆盖率；不能把回退的成绩称为训练头的成绩。

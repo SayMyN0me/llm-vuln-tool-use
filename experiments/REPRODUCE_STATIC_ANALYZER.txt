@@ -1,0 +1,101 @@
+REAL CPPCHECK BASELINE AND PROJECT PLAN
+====================================
+
+Status on October 19, 2026 ET
+---------------------------
+The Cppcheck-only baseline has been run. No Qwen inference, LNE/LUE training,
+three-class predictor training, GPU rental, or model API call has been run.
+The expected-results table in the PDF is a forecast, not experimental evidence.
+Body pages 1-3 contain all eight required sections; page 4 is references only.
+
+Measured result
+---------------
+CASTLE commit: 765376ec24989f69a5ad523222784aa9d02cc6af
+250 files: 150 labeled vulnerable, 100 labeled non-vulnerable.
+Cppcheck 2.14.0, Windows 11 x64, configured C11/unix64, std and posix models.
+250 valid XML reports; zero fatal analysis errors or timeouts.
+File-level binary screening: TP=24, FN=126, FP=0, TN=100.
+Accuracy=49.6%; recall=16.0%; FNR=84.0%; FPR=0.0%.
+33 qualifying diagnostics in 24 files.
+Summed measured process wall time=19.489244 seconds; not CPU time.
+Median=0.076895 seconds; p95=0.094741 seconds.
+All files have missing-system-header information notices. No project include
+paths were supplied. This is a configuration-specific binary screening proxy:
+it does NOT establish that each flag matches the annotated CWE or location.
+For example, a CWE-119 scanner report may flag a CWE-787 benchmark example.
+Do not describe the 24 positives as 24 verified target-CWE discoveries.
+
+Frozen flag-to-label rule
+------------------------
+A valid analysis is positive iff at least one error or warning has CWE > 0.
+Infrastructure errors (syntaxError/internalError/preprocessorErrorDirective/
+preprocessorError/cppcheckError), invalid XML and nonzero process exits are
+analysis failures, not clean results. Failures are reported separately and
+excluded from the tool baseline's classification denominator; here there are 0.
+Information/style/performance messages are not counted as vulnerability flags.
+No --inconclusive or --inline-suppr option is used.
+
+Code preprocessing
+------------------
+A string-aware lexer removes comments and metadata, preserving C string and
+character literals and line mapping. Filenames are SHA-256-derived neutral IDs.
+manifest.json retains the private source ID, truth label, CWE and line mapping.
+Those fields are for evaluation only and must never enter model prompts or
+controller inputs. Every source and cleaned file has a SHA-256 hash.
+CASTLE-628-8 and CASTLE-628-9 have identical cleaned code. They are not independent
+evidence; keep them in the same fold and run the planned deduplicated sensitivity.
+
+Reproduce on another computer
+-----------------------------
+1. Install Python 3.11 or newer and a working Cppcheck 2.14.0 installation.
+   The scanner script uses Python standard-library modules only.
+2. Obtain the source (commands assume the workspace is the current directory):
+
+   git clone https://github.com/CASTLE-Benchmark/CASTLE-Source.git data/castle_source
+   git -C data/castle_source checkout 765376ec24989f69a5ad523222784aa9d02cc6af
+
+3. Ensure std.cfg and posix.cfg are available to Cppcheck. On the original host,
+   its Strawberry executable referenced a nonexistent build-time directory.
+   We copied that same executable and its supplied cfg directory to
+   tools/cppcheck-2.14.0/ inside the workspace. No system installation was changed.
+   The verified run's summary.json contains binary and cfg hashes.
+4. From the workspace run, using your Python and Cppcheck paths:
+
+   python run_castle_cppcheck.py --source data/castle_source --cppcheck PATH_TO_CPPCHECK --out results/reproduced_castle
+
+   Each underlying command is:
+   cppcheck --enable=warning,information,missingInclude --std=c11 --platform=unix64 --language=c --xml --xml-version=2 --quiet --force --library=posix FILE.c
+
+   The wrapper imposes a 30-second per-file timeout. It does not compile or
+   execute benchmark programs. The recorded timing includes process launch.
+   Timing need not match on different hardware; compare individual XML findings.
+
+Evidence files
+--------------
+results/castle_cppcheck_verified_2026_10_19/summary.json: aggregate and per-CWE data,
+  tool flags, versions, binary/configuration hashes and UTC timestamps.
+records.json: every command, status, runtime, diagnostic and normalized report.
+manifest.json: labels and source/cleaned-file hashes, including line mappings.
+per_sample.csv: a compact, independently inspectable per-program table.
+raw/*.xml: unmodified scanner stderr reports.
+samples/*.c: cleaned inputs actually analyzed.
+
+The earlier results/castle_cppcheck_2026_10_19/ directory is an invalid environment
+smoke test: all analyses failed because std.cfg could not be located. It is
+preserved in the workspace, but is NOT used in the PDF or verified results.
+Its summary and one example diagnostic are included in the bundle as failure
+provenance, clearly outside the verified baseline.
+
+Future work
+-----------
+The project plan specifies exact model/library versions, budget, training labels,
+five CWE-held-out folds, metrics and weekly milestones. GPU execution is planned,
+not completed. No model inference scripts or trained controllers are claimed as
+implemented by this preliminary experiment.
+
+Plan source
+-----------
+build_static_tool_plan.py rebuilds the PDF using reportlab and pypdf and the
+verified summary. The output must contain 4 pages: 3 body pages + references.
+output/pdf/static_analyzer_detailed_project_plan_source.txt is an editable text
+copy. The generator and text are supplemental; the PDF controls pagination.

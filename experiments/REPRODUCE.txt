@@ -1,0 +1,20 @@
+ACTUAL PILOT (no API key or GPU needed)
+Python used: 3.12.14. Run from this project directory:
+  python -m pip install --target vendor -r requirements.txt
+  python run_baseline.py
+
+The dataset is already included in data/securityeval.jsonl.
+The program writes raw Bandit JSON, per-sample CSV, hashes and summary to results/baseline.
+It parses/scans sample text; it does not import or execute benchmark programs.
+Existing output is replaced on rerun. Timing will differ by machine.
+Bandit exit code 1 means findings exist, not a crashed experiment.
+
+Scope: warning coverage only, no validated accuracy/precision/F1. No LLM run performed.
+Formal paired data curation and model harness are future work in the plan.
+The HTML is an editable/readable counterpart to the PDF; build_plan.py generates both.
+PDF generation additionally requires reportlab (available in the bundled runtime).
+
+All source examples retain upstream provenance in the manifest.
+Public source: https://github.com/s2e-lab/SecurityEval
+Downloaded dataset SHA-256: e46918698e190e481399c51330c60049ed34a38ccc2546c9a81f0c84d446335f
+Source metadata: data/source_commit.json
