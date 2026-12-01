@@ -1,0 +1,9 @@
+{
+  "confidence": 0.55,
+  "unknown": false,
+  "request_dynamic": true,
+  "explanation_chars": 420,
+  "code_chars": 6200,
+  "code_files": 3,
+  "prompt_tokens_A": 2350
+}
